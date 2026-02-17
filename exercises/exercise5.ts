@@ -31,43 +31,86 @@ import { logError } from "./logger.js"
 // enforcement (Repository).
 // ============================================================================
 
-export function exercise5_IdentityCrisis() {
-	type Order = {
-		orderId: string // Just a string - could be anything!
-		customerName: string
-		total: number
+export type OrderId = string & { readonly __brand: "OrderId" }
+
+// Enforce format: ORD-XXXXX (at least 5 digits)
+export function createOrderId(raw: string): OrderId {
+	const normalized = raw.trim()
+
+	if (!/^ORD-\d{5,}$/.test(normalized)) {
+		throw new Error("OrderId must match format ORD-XXXXX (at least 5 digits)")
 	}
+
+	return normalized as OrderId
+}
+
+// Optional generator for new IDs
+export function generateOrderId(): OrderId {
+	const id = `ORD-${Date.now()}`
+	return id as OrderId
+}
+
+type Order = {
+	orderId: OrderId
+	customerName: string
+	total: number
+}
+
+class OrderRepository {
+	private orders = new Map<OrderId, Order>()
+
+	save(order: Order): void {
+		if (this.orders.has(order.orderId)) {
+			throw new Error(`Duplicate OrderId: ${order.orderId}`)
+		}
+
+		this.orders.set(order.orderId, order)
+	}
+
+	getAll(): Order[] {
+		return Array.from(this.orders.values())
+	}
+}
+
+export function exercise5_IdentityCrisis() {
 
 	// TODO: Replace `string` with an OrderId branded type.
 	// Use a factory function that enforces a consistent format.
 	// Consider who is responsible for uniqueness (hint: Repository pattern).
 
 	// What makes a valid order ID? Nothing enforced!
-	const orders: Order[] = [
-		{
-			orderId: "", // Silent bug! Empty ID
-			customerName: "Alice",
-			total: 25,
-		},
-		{
-			orderId: "12345", // Is this valid?
-			customerName: "Bob",
-			total: 30,
-		},
-		{
-			orderId: "12345", // Silent bug! Duplicate ID
-			customerName: "Charlie",
-			total: 15,
-		},
-		{
-			orderId: "not-a-number", // Silent bug! Inconsistent format
-			customerName: "Diana",
-			total: 20,
-		},
-	]
+	const repo = new OrderRepository()
 
-	logError(5, "Order ID chaos - duplicates, empty, inconsistent formats", {
-		orders,
-		issue: "Order IDs have no enforced format or uniqueness!",
+	repo.save({
+		orderId: createOrderId(""),
+		customerName: "Alice",
+		total: 25,
+	})
+
+	repo.save({
+		orderId: createOrderId("12345"),
+		customerName: "Bob",
+		total: 30,
+	})
+
+	repo.save({
+		orderId: createOrderId("not-a-number"),
+		customerName: "Charlie",
+		total: 15,
+	})
+	repo.save({
+		orderId: createOrderId("ORD-1000"),
+		customerName: "Charles",
+		total: 15,
+	})
+	repo.save({
+		orderId: createOrderId("ORD-1000"),
+		customerName: "jaimie",
+		total: 15,
+	})
+
+
+	logError(5, "Repository enforces uniqueness", {
+		orders: repo.getAll(),
 	})
 }
