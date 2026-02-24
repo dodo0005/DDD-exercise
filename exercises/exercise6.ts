@@ -41,42 +41,71 @@ import { logError } from "./logger.js"
 // external utility functions. OperatingHours knows how to answer "am I open?"
 // because that question is part of its domain responsibility.
 // ============================================================================
+export type Hour = number & { readonly __brand: "Hour" }
+
+export function createHour(value: number): Hour {
+	if (!Number.isInteger(value) || value < 0 || value > 23) {
+		throw new Error("Hour must be an integer between 0 and 23")
+	}
+
+	return value as Hour
+}
+export class OperatingHours {
+	public readonly opens: Hour
+	public readonly closes: Hour
+
+	private constructor(opens: Hour, closes: Hour) {
+		this.opens = opens
+		this.closes = closes
+	}
+
+	static create(opens: number, closes: number): OperatingHours {
+		return new OperatingHours(
+			createHour(opens),
+			createHour(closes)
+		)
+	}
+
+	isOpenAt(hour: number): boolean {
+		const h = createHour(hour)
+
+		// Normal same-day hours (e.g., 9 → 17)
+		if (this.opens <= this.closes) {
+			return h >= this.opens && h < this.closes
+		}
+
+		// Overnight hours (e.g., 22 → 6)
+		return h >= this.opens || h < this.closes
+	}
+}
 
 export function exercise6_TemporalLogic() {
 	type Restaurant = {
 		name: string
-		opensAt: number // Hours (0-23)
-		closesAt: number // Hours (0-23)
+		hours:OperatingHours
 	}
 
 	const restaurant: Restaurant = {
 		name: "Joe's Diner",
-		opensAt: 22, // Opens at 10 PM
-		closesAt: 6, // Closes at 6 AM - crosses midnight!
+		hours: OperatingHours.create(22, 6),
 	}
-
-	// Simple check fails for overnight restaurants
-	const isOpen = (hour: number): boolean => {
-		return hour >= restaurant.opensAt && hour <= restaurant.closesAt
+	const brokenRestaurant: Restaurant = {
+		name: "Broken Cafe",
+		hours: OperatingHours.create(25,-5)
 	}
 
 	// TODO: Replace the raw numbers with an OperatingHours Value Object.
 	// Move the isOpen logic INSIDE the Value Object so it correctly handles
 	// overnight spans and rejects invalid hours at construction time.
 
-	logError(6, "Operating hours logic broken for overnight restaurants", {
-		restaurant,
-		testHour: 2, // 2 AM should be open
-		isOpenCalculated: isOpen(2), // Returns false incorrectly
-		issue: "Simple comparison fails when hours cross midnight!",
+	logError(6, "Operating hours now handled correctly", {
+		restaurant: restaurant.name,
+		testHour: 2,
+		isOpenCalculated: restaurant.hours.isOpenAt(2), // ✅ true
 	})
 
 	// Also accepts invalid hours
-	const brokenRestaurant: Restaurant = {
-		name: "Broken Cafe",
-		opensAt: 25, // Silent bug! Invalid hour
-		closesAt: -5, // Silent bug! Invalid hour
-	}
+	
 
 	logError(6, "Invalid hours accepted without validation", {
 		restaurant: brokenRestaurant,

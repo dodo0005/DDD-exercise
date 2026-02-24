@@ -41,37 +41,78 @@ import { logError } from "./logger.js"
 // there is no public way to set _currentGuests directly.
 // ============================================================================
 
-export function exercise4_BusinessRuleViolation() {
-	type Table = {
-		tableNumber: number
-		capacity: number
-		currentGuests: number
+class Table {
+	public readonly tableNumber: number
+	public readonly capacity: number
+	private _currentGuests: number
+
+	private constructor(
+		tableNumber: number,
+		capacity: number,
+		currentGuests: number,
+	) {
+		this.tableNumber = tableNumber
+		this.capacity = capacity
+		this._currentGuests = currentGuests
 	}
+
+	// Factory method enforces creation invariants
+	static create(tableNumber: number, capacity: number): Table {
+		if (!Number.isInteger(tableNumber) || tableNumber <= 0) {
+			throw new Error("Table number must be a positive integer")
+		}
+
+		if (!Number.isInteger(capacity) || capacity <= 0) {
+			throw new Error("Capacity must be a positive integer")
+		}
+
+		return new Table(tableNumber, capacity, 0)
+	}
+
+	// Public read-only access
+	get currentGuests(): number {
+		return this._currentGuests
+	}
+
+	// Controlled mutation enforcing invariants
+	seatGuests(count: number): void {
+		if (!Number.isInteger(count) || count <= 0) {
+			throw new Error("Guest count must be a positive integer")
+		}
+
+		if (this._currentGuests + count > this.capacity) {
+			throw new Error("Cannot exceed table capacity")
+		}
+
+		this._currentGuests += count
+	}
+
+	// Optional: remove guests safely
+	removeGuests(count: number): void {
+		if (!Number.isInteger(count) || count <= 0) {
+			throw new Error("Guest count must be positive")
+		}
+
+		if (this._currentGuests - count < 0) {
+			throw new Error("Guest count cannot be negative")
+		}
+
+		this._currentGuests -= count
+	}
+}
+
+export function exercise4_BusinessRuleViolation() {
 
 	// TODO: Replace the plain type with an Entity class that enforces
 	// capacity constraints. The constructor/factory should reject invalid
 	// states, and mutation should go through guarded methods (seatGuests).
 
-	const table: Table = {
-		tableNumber: 5,
-		capacity: 4,
-		currentGuests: 7, // Silent bug! Overcapacity
-	}
+	const table = Table.create(1, 4) 
+	table.seatGuests(3)
 
-	logError(4, "Table overcapacity - business rule violated", {
-		table,
-		issue: "currentGuests should never exceed capacity!",
-	})
-
-	// Another violation - negative guests
-	const emptyTable: Table = {
-		tableNumber: 3,
-		capacity: 6,
-		currentGuests: -2, // Silent bug! Negative guests
-	}
-
-	logError(4, "Negative guest count - impossible in real world", {
-		table: emptyTable,
-		issue: "Guests cannot be negative!",
+	logError(4, "Table state is valid and protected by Entity", {
+		tableNumber: table.tableNumber,
+		capacity: table.capacity,
+		currentGuests: table.currentGuests,
 	})
 }

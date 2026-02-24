@@ -35,37 +35,59 @@ import { logError } from "./logger.js"
 // This is the core DDD idea: make illegal states unrepresentable.
 // ============================================================================
 
+export type Email = string & { readonly __brand: "Email" }
+export type Phone = string & { readonly __brand: "Phone" }
+export type CustomerName = string & { readonly __brand: "CustomerName" }
+
+// Smart constructors enforcing domain invariants
+export function createEmail(value: string): Email {
+	const normalized = value.trim().toLowerCase()
+
+	if (!/^[^@]+@[^@]+\.[^@]+$/.test(normalized)) {
+		throw new Error("Invalid email format")
+	}
+
+	return normalized as Email
+}
+
+export function createPhone(value: string): Phone {
+	const normalized = value.trim()
+
+	if (!/^\d[\d\-]{6,}$/.test(normalized)) {
+		throw new Error("Invalid phone format")
+	}
+
+	return normalized as Phone
+}
+
+export function createCustomerName(value: string): CustomerName {
+	const normalized = value.trim()
+
+	if (normalized.length === 0) {
+		throw new Error("Customer name cannot be empty")
+	}
+
+	return normalized as CustomerName
+}
+
 export function exercise3_StringConfusion() {
 	type Customer = {
-		name: string
-		email: string
-		phone: string
+		name: CustomerName
+		email: Email
+		phone: Phone
 	}
 
 	// TypeScript sees all strings as the same!
 	const customer: Customer = {
-		name: "john@example.com", // Silent bug! Email in name field
-		email: "John Doe", // Silent bug! Name in email field
-		phone: "555-PIZZA", // Silent bug! Letters in phone field
+		name: createCustomerName("john@example.com"), // Silent bug! Email in name field
+		email: createEmail("John Doe"), // Silent bug! Name in email field
+		phone: createPhone("555-PIZZA"), // Silent bug! Letters in phone field
 	}
 
 	// TODO: Create separate branded types (Email, Phone, CustomerName) so
 	// that swapping values between fields becomes a compile-time error.
 
-	logError(3, "Fields mixed up - all are strings, TypeScript doesn't care", {
+	logError(3, "Customer created with proper domain types", {
 		customer,
-		issue: "Email, phone, and name are all 'string' - no semantic distinction!",
-	})
-
-	// Even worse - empty strings pass validation
-	const emptyCustomer: Customer = {
-		name: "",
-		email: "",
-		phone: "",
-	}
-
-	logError(3, "Empty strings accepted everywhere", {
-		customer: emptyCustomer,
-		issue: "Required fields should not be empty!",
 	})
 }

@@ -33,10 +33,26 @@ import { logError } from "./logger.js"
 //     types everywhere else.
 // ============================================================================
 
+type Email = string & { readonly __brand: unique symbol }
+
+// Factory / parser
+function parseEmail(raw: string): Email {
+	const trimmed = raw.trim()
+
+	if (trimmed.length === 0)
+		throw new Error("Email cannot be empty")
+
+	// Basic structure check: local@domain.tld
+	if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed))
+		throw new Error(`Invalid email format: "${raw}"`)
+
+	return trimmed.toLowerCase() as Email
+}
+
 export function exercise8_EmailValidation() {
 	type Customer = {
 		name: string
-		email: string
+		email: Email
 	}
 
 	// TODO: Replace `string` with a branded Email type backed by parseEmail().
@@ -45,17 +61,45 @@ export function exercise8_EmailValidation() {
 	// where an Email is expected.
 
 	// All these pass TypeScript checking
-	const customers: Customer[] = [
-		{ name: "Alice", email: "alice@example.com" }, // Valid
-		{ name: "Bob", email: "not-an-email" }, // Silent bug!
-		{ name: "Charlie", email: "charlie@@double.com" }, // Silent bug!
-		{ name: "Diana", email: "@no-local-part.com" }, // Silent bug!
-		{ name: "Eve", email: "eve@" }, // Silent bug!
-		{ name: "Frank", email: " " }, // Silent bug! Just whitespace
-	]
+	const customers: Customer[] = []
 
-	logError(8, "Invalid emails accepted - no domain validation", {
-		customers,
-		issue: "Email is just a string - no validation of email format!",
-	})
+	try {
+		customers.push({
+			name: "Alice",
+			email: parseEmail("alice@example.com"),
+		})
+
+		customers.push({
+			name: "Bob",
+			email: parseEmail("not-an-email"), // ❌ throws immediately
+		})
+
+		customers.push({
+			name: "Charlie",
+			email: parseEmail("charlie@@double.com"), // ❌ throws
+		})
+
+		customers.push({
+			name: "Diana",
+			email: parseEmail("@no-local-part.com"), // ❌ throws
+		})
+
+		customers.push({
+			name: "Eve",
+			email: parseEmail("eve@"), // ❌ throws
+		})
+
+		customers.push({
+			name: "Frank",
+			email: parseEmail(" "), // ❌ throws
+		})
+	} catch (error) {
+		logError(8, "Invalid email rejected during parsing", {
+			error: (error as Error).message,
+			issue: "Invalid email cannot enter domain model",
+		})
+	}
+
+	console.log("Valid Customer:", customers)
 }
+

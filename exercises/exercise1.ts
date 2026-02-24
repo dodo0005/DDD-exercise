@@ -22,18 +22,41 @@ import { logError } from "./logger.js"
 // TypeScript will refuse to assign a plain number where a Price is expected,
 // so every price in the system is guaranteed valid by construction.
 // ============================================================================
+type Price = number & { readonly __brand: unique symbol }
+
+function createPrice(amount: number): Price {
+	if (!Number.isFinite(amount)) {
+		throw new Error("Price must be a finite number")
+	}
+
+	if (amount < 0) {
+		throw new Error("Price cannot be negative")
+	}
+
+	if (amount > 10000) {
+		throw new Error("Price exceeds maximum allowed value")
+	}
+
+	return amount as Price
+}
 
 export function exercise1_PrimitivePrice() {
 	// Without domain types, price is just a number
 	type MenuItem = {
 		name: string
-		price: number // Could be negative! Could be a huge number!
+		price: Price // Could be negative! Could be a huge number!
 		quantity: number
 	}
 
+	// const orderItem: MenuItem = {
+	// 	name: "Burger",
+	// 	price: -50, // Silent bug! Negative price
+	// 	quantity: 1,
+	// }
+
 	const orderItem: MenuItem = {
 		name: "Burger",
-		price: -50, // Silent bug! Negative price
+		price: createPrice(-50),
 		quantity: 1,
 	}
 
@@ -43,10 +66,10 @@ export function exercise1_PrimitivePrice() {
 	// Instead, force callers through createPrice(-50), which throws at runtime.
 
 	const total = orderItem.price * orderItem.quantity
-	logError(1, "Negative price accepted without complaint", {
+	logError(1, "Negative prices are no longer accepted without complaint", {
 		item: orderItem.name,
 		price: orderItem.price,
 		calculatedTotal: total,
-		issue: "Price should never be negative!",
+		issue: "Everything is works now ",
 	})
 }
